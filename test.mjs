@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {newYearAt,splitRemaining,timeApiEpoch,cloudflareEpoch} from './clock.mjs';
+const midnight=Date.parse('2026-12-31T23:00:00Z');
+assert.deepEqual(newYearAt(midnight-1),{year:2027,epoch:midnight});
+assert.deepEqual(newYearAt(midnight),{year:2027,epoch:midnight});
+assert.equal(newYearAt(Date.parse('2027-01-02T00:00:00Z')).year,2028);
+assert.equal(splitRemaining(1).total,1);
+assert.deepEqual(splitRemaining(90061000),{days:1,hours:1,minutes:1,seconds:1,total:90061});
+assert.equal(splitRemaining(0).total,0);
+assert.equal(timeApiEpoch({timeZone:'UTC',dateTime:'2026-12-31T23:00:00.1234567'}),midnight+123);
+assert.equal(cloudflareEpoch('fl=abc\nts=1798737883.123\nip=1'),1798737883123);
+console.log('All clock tests passed.');
