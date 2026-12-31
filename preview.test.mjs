@@ -5,7 +5,7 @@ const code=fs.readFileSync(new URL('./clock.mjs',import.meta.url),'utf8').replac
 function mount(query){
   let p=10000;
   const elements=new Map(), get=id=> {
-    if(!elements.has(id))elements.set(id,{textContent:'',hidden:false,className:'',addEventListener(){},setAttribute(){},getAttribute(){return ''},querySelector(){return get(id+'span')},getContext(){return new Proxy({}, {get:(t,k)=>t[k]??(()=>{})})}});
+    if(!elements.has(id))elements.set(id,{textContent:'',hidden:false,className:'',animations:[],animate(frames,options){this.animations.push({frames,options});return {cancel(){}};},addEventListener(){},setAttribute(){},getAttribute(){return ''},querySelector(){return get(id+'span')},getContext(){return new Proxy({}, {get:(t,k)=>t[k]??(()=>{})})}});
     return elements.get(id);
   };
   const location={href:'https://2027.nonsense-free.solutions/'+query,search:query};
@@ -29,8 +29,28 @@ for(const seconds of [90,120]){
   assert.equal(a.get('hero').className,'hero celebrate');
   a.action(); assert.equal(a.get('demoNotice').hidden,true);assert.equal(a.location.search,'');
 }
+for(const seconds of [1,5,10]){
+  const a=mount('?test='+seconds);
+  assert.equal(a.get('hero').className,'hero final');
+  assert.equal(a.get('finalCount').textContent,String(seconds));
+  assert.equal(a.get('finalCount').animations.length,1);
+  a.tick(50);assert.equal(a.get('finalCount').animations.length,1);
+  if(seconds>1){
+    a.tick(950);
+    assert.equal(a.get('finalCount').textContent,String(seconds-1));
+    assert.equal(a.get('finalCount').animations.length,2);
+    a.tick((seconds-1)*1000);
+  }else a.tick(950);
+  assert.equal(a.get('hero').className,'hero celebrate');
+}
+const animated=mount('?test=45');
+assert.equal(animated.get('seconds').textContent,'45');
+const before=animated.get('seconds').animations.length;
+animated.tick(50);assert.equal(animated.get('seconds').animations.length,before);
+animated.tick(950);assert.equal(animated.get('seconds').textContent,'44');
+assert.equal(animated.get('seconds').animations.length,before+1);
 const real=mount('');
 assert.equal(real.get('demoNotice').hidden,true);
 real.action();
 assert.equal(real.get('finalCount').textContent,'10');
-console.log('Preview 90s and 120s, final seconds, celebration persistence and exit passed.');
+console.log('Preview 1s, 5s, 10s, 45s, 90s, 120s; per-digit animation, celebration persistence and exit passed.');

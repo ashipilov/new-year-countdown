@@ -4,10 +4,21 @@ const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:ZONE,hour:'2-digit',minute:'
 const pad=n=>String(n).padStart(2,'0');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const testSeconds=Number(new URLSearchParams(location.search).get('test'));
-let testMode=[90,120].includes(testSeconds);
+let testMode=Number.isSafeInteger(testSeconds)&&testSeconds>=1&&testSeconds<=86400;
 let basePerf=performance.now(),baseTime=Date.now(),lastSuccess=0,source=null,uncertainty=0,syncing=false,demoEnd=testMode?performance.now()+testSeconds*1000:null,lastMode='',feteAt=0;
 function utcNow(){return baseTime+(performance.now()-basePerf);}
 function setText(el,txt){if(el.textContent!==txt)el.textContent=txt;}
+const digitAnimations=new WeakMap();
+function setNumber(el,txt,featured=false,force=false){
+  if(!force&&el.textContent===txt)return;
+  el.textContent=txt;
+  if(reduced.matches||typeof el.animate!=='function')return;
+  digitAnimations.get(el)?.cancel();
+  const frames=featured
+    ?[{transform:'scale(1.13) translateY(-.035em)',opacity:.65,filter:'blur(6px)'},{transform:'scale(1.025)',opacity:1,filter:'blur(0px)',offset:.30},{transform:'scale(1)',opacity:1,filter:'blur(0px)'}]
+    :[{transform:'translateY(.12em) scale(.97)',opacity:.42,filter:'blur(2px)'},{transform:'translateY(0) scale(1)',opacity:1,filter:'blur(0px)'}];
+  digitAnimations.set(el,el.animate(frames,{duration:featured?730:420,easing:'cubic-bezier(.16,1,.3,1)'}));
+}
 function status(txt,state,title){setText($('status'),txt);$('dot').className='dot '+state;$('sync').title=title+' · Нажмите для повторной сверки.';}
 const sources=[
  {name:'TimeAPI',url:'https://timeapi.io/api/time/current/zone?timeZone=UTC',parse:async r=>timeApiEpoch(await r.json()),resolution:1},
@@ -53,7 +64,8 @@ function render(){
   setText($('year'),String(year));
   document.title=(remaining<=0?'С Новым годом!':'До Нового года')+' · '+year+' · Амстердам';
   const mode=remaining<=0?'celebrate':remaining<=10000?'final':'normal';
-  if(mode!==lastMode){
+  const modeChanged=mode!==lastMode;
+  if(modeChanged){
     $('hero').className='hero '+mode;
     $('counter').hidden=mode!=='normal';$('finalCount').hidden=mode!=='final';$('wish').hidden=mode!=='celebrate';$('target').hidden=mode==='celebrate';
     setText($('eyebrow'),mode==='celebrate'?'С НОВЫМ ГОДОМ!':'ДО НОВОГО ГОДА');
@@ -62,7 +74,10 @@ function render(){
     lastMode=mode;
   }
   $('daysUnit').hidden=$('daysColon').hidden=n.days===0;
-  setText($('days'),pad(n.days));setText($('hours'),pad(n.hours));setText($('minutes'),pad(n.minutes));setText($('seconds'),pad(n.seconds));setText($('finalCount'),String(n.total));
+  if(mode==='normal'){
+    setNumber($('days'),pad(n.days),false,modeChanged);setNumber($('hours'),pad(n.hours),false,modeChanged);
+    setNumber($('minutes'),pad(n.minutes),false,modeChanged);setNumber($('seconds'),pad(n.seconds),false,modeChanged);
+  }else if(mode==='final')setNumber($('finalCount'),String(n.total),true,modeChanged);
   if(!testMode&&demoEnd!==null&&remaining < -20000)toggleDemo();
   if(source&&!syncing&&performance.now()-lastSuccess>150000)status('Последняя сверка · '+Math.floor((performance.now()-lastSuccess)/1000)+' с назад','bad','Сверка устарела, точность может снизиться');
 }
