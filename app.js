@@ -3,7 +3,9 @@ const $=id=>document.getElementById(id);
 const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:ZONE,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'short'});
 const pad=n=>String(n).padStart(2,'0');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let basePerf=performance.now(),baseTime=Date.now(),lastSuccess=0,source=null,uncertainty=0,syncing=false,demoEnd=null,lastMode='',feteAt=0;
+const testSeconds=Number(new URLSearchParams(location.search).get('test'));
+let testMode=[90,120].includes(testSeconds);
+let basePerf=performance.now(),baseTime=Date.now(),lastSuccess=0,source=null,uncertainty=0,syncing=false,demoEnd=testMode?performance.now()+testSeconds*1000:null,lastMode='',feteAt=0;
 function utcNow(){return baseTime+(performance.now()-basePerf);}
 function setText(el,txt){if(el.textContent!==txt)el.textContent=txt;}
 function status(txt,state,title){setText($('status'),txt);$('dot').className='dot '+state;$('sync').title=title+' · Нажмите для повторной сверки.';}
@@ -61,14 +63,28 @@ function render(){
   }
   $('daysUnit').hidden=$('daysColon').hidden=n.days===0;
   setText($('days'),pad(n.days));setText($('hours'),pad(n.hours));setText($('minutes'),pad(n.minutes));setText($('seconds'),pad(n.seconds));setText($('finalCount'),String(n.total));
-  if(demoEnd!==null&&remaining < -20000)toggleDemo();
+  if(!testMode&&demoEnd!==null&&remaining < -20000)toggleDemo();
   if(source&&!syncing&&performance.now()-lastSuccess>150000)status('Последняя сверка · '+Math.floor((performance.now()-lastSuccess)/1000)+' с назад','bad','Сверка устарела, точность может снизиться');
 }
-function toggleDemo(){
-  demoEnd=demoEnd===null?performance.now()+10000:null;
+function updateDemoUI(){
   $('demoNotice').hidden=demoEnd===null;
+  setText($('demoNotice'),testMode?'ТЕСТОВЫЙ НОВЫЙ ГОД · не реальная полночь':'РЕПЕТИЦИЯ · не реальное время');
   $('demo').setAttribute('aria-pressed',String(demoEnd!==null));$('demo').setAttribute('aria-label',demoEnd===null?'Репетиция финального отсчёта':'Завершить репетицию');
+  $('demo').title=$('demo').getAttribute('aria-label');
   setText($('demo').querySelector('span'),demoEnd===null?'Репетиция':'Закончить');
+  setText($('target'),testMode?'Тестовая полночь':'1 января · 00:00 CET');
+}
+function toggleDemo(){
+  if(demoEnd===null){demoEnd=performance.now()+10000;}
+  else {
+    demoEnd=null;
+    if(testMode){
+      testMode=false;
+      const url=new URL(location.href);url.searchParams.delete('test');
+      history.replaceState(history.state,'',url);
+    }
+  }
+  updateDemoUI();
   render();
 }
 $('demo').addEventListener('click',toggleDemo);
@@ -92,4 +108,4 @@ function draw(t){if(!running)return;const dt=Math.min(.05,(t-lastFrame)/1000);la
   for(const p of particles){const ox=p.x,oy=p.y;p.age+=dt;p.vx*=Math.pow(.82,dt);p.vy=p.vy*Math.pow(.82,dt)+45*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;const alpha=Math.pow(Math.max(0,1-p.age/p.life),1.25);ctx.globalAlpha=alpha;ctx.strokeStyle=p.color;ctx.fillStyle=p.color;ctx.lineWidth=p.size;ctx.beginPath();ctx.moveTo(ox-p.vx*dt*2,oy-p.vy*dt*2);ctx.lineTo(p.x,p.y);ctx.stroke();ctx.beginPath();ctx.arc(p.x,p.y,p.size*.8,0,Math.PI*2);ctx.fill();}
   ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';frame=requestAnimationFrame(draw);
 }
-render();synchronize();setInterval(render,50);
+updateDemoUI();render();synchronize();setInterval(render,50);
